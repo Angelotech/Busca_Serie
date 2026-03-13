@@ -1,4 +1,5 @@
 package br.com.alura.screenmatch.principal;
+
 import br.com.alura.screenmatch.model.*;
 import br.com.alura.screenmatch.repository.SerieRepository;
 import br.com.alura.screenmatch.service.ConsumoApi;
@@ -18,6 +19,7 @@ public class Principal {
 
     List<DadosSerie> series = new ArrayList<>();
     private List<Serie> seriesLista = new ArrayList<>();
+    private Optional<Serie> serieBuscada;
 
     public Principal(SerieRepository repository) {
         this.repository = repository;
@@ -28,21 +30,25 @@ public class Principal {
         while (opcao != 0) {
 
             var menu = """
-                    1 - Buscar séries
+                    1 - Buscar series
                     2 - Buscar episódios
                     3 - Lista series
                     4 - Dados da series
-                    5 - Buscar Série por Titulo
-                    6 - Buscar Série por Ator
-                    7 - As Melhores Seríes
-                    8 - Buscar Séries por Categoria 
-                    9 - Buscar Séries por Quantidade de Temporada
+                    5 - Buscar série por titulo
+                    6 - Buscar série por ator
+                    7 - Buscar As Melhores as seríes
+                    8 - Buscar séries por categoria 
+                    9 - Buscar séries por quantidade de temporada
+                    10 - Buscar Episodio por trecho
+                    11 - TopEpisodios
+                    12 - Buscar Serie por ano
                     
+                    0 - Sair
                     
-                    0 - Sair                                 
                     """;
 
             System.out.println(menu);
+            System.out.println("Digite a opção desejada:");
             opcao = leitura.nextInt();
             leitura.nextLine();
 
@@ -57,10 +63,10 @@ public class Principal {
                     listaSeriesBuscadas();
                     break;
                 case 4:
-                    getDadosSerie();
+                    DadosSerie();
                     break;
                 case 5:
-                    buscarTitulo();
+                    BuscarPorTitulo();
                     break;
                 case 6:
                     BuscarSeriePorAtor();
@@ -73,13 +79,56 @@ public class Principal {
                     break;
                 case 9:
                     BuscarSeriePorquantidadeDeTemporadas();
-                    break;    
+                    break;
+                case 10:
+                    BuscarEpisodioPorTrecho();
+                    break;
+                case 11:
+                    TopEpisodios();
+                    break;
+                case 12:
+                    BuscarEpisodioPorAno();
+                    break;
                 case 0:
                     System.out.println("Saindo...");
                     break;
                 default:
                     System.out.println("Opção inválida");
             }
+        }
+    }
+
+    private void BuscarEpisodioPorAno() {
+        BuscarPorTitulo();
+
+        if (serieBuscada.isPresent()) {
+            Serie serie = serieBuscada.get();
+            System.out.println("Digite o ano limite de lançamento");
+            var ano = leitura.nextInt();
+            leitura.nextLine();
+            List<Episodio> EpAno = repository.EpisodiosAno(serie, ano);
+            System.out.println(EpAno);
+        }
+    }
+
+    private void TopEpisodios() {
+        BuscarPorTitulo();
+        if (serieBuscada.isPresent()) {
+            Serie serieEp = serieBuscada.get();
+            List<Episodio> EpTop = repository.EpisodiosTop(serieEp);
+            EpTop.forEach(e -> System.out.printf("Serie: %s Tempora %s - episodios %s - %s\n", e.getSerie().getTitulo(), e.getNumeroEpisodio(), e.getTitulo(), e.getTemporada()));
+        }
+    }
+
+    private void BuscarEpisodioPorTrecho() {
+        System.out.println("Qual o nome do episodio para busca? ");
+        var nomeCategoria = leitura.nextLine();
+
+        try {
+            List<Episodio> episodiosEncon = repository.episodiosPorTrecho(nomeCategoria);
+            episodiosEncon.forEach(e -> System.out.printf("Serie: %s Tempora %s - episodios %s - %s\n", e.getSerie().getTitulo(), e.getTemporada(), e.getNumeroEpisodio(), e.getTitulo()));/*formatação de impressão*/
+        } catch (Exception e) {
+            throw new RuntimeException(e);
         }
     }
 
@@ -90,12 +139,12 @@ public class Principal {
         var Avaliacao = leitura.nextDouble();
 
         try {
-            List<Serie> seriesT = repository.findBytotalTemporadasLessThanEqualAndAvaliacaoGreaterThanEqual(numeroTemporada,Avaliacao);
-            seriesT.forEach( st ->
-                    System.out.println("A seria que você busca são essas: " + st.getTitulo() + " Avaliação: " + st.getAvaliacao()));
+            List<Serie> seriesT = repository.SeriesPorTemAva(numeroTemporada, Avaliacao);
+            seriesT.forEach(st -> System.out.println("A seria que você busca são essas: " + st.getTitulo() + " Avaliação: " + st.getAvaliacao()));
 
         } catch (Exception e) {
-            System.out.println("Serie não encontrada");
+            System.out.println("Qual a categoria da Série que você gostaria de ver ?");
+            var nomeCategoria = leitura.nextLine();
         }
 
     }
@@ -108,9 +157,7 @@ public class Principal {
             Categoria categoria = Categoria.fromPortuges(nomeCategoria); /*Enum*/
             List<Serie> serieCategoria = repository.findByGenero(categoria);
             System.out.println("Séries com a categoria: " + nomeCategoria);
-            serieCategoria.forEach(sc ->
-                    System.out.println("Serie: " + sc.getTitulo() + " Categoria: " + sc.getGenero())
-            );
+            serieCategoria.forEach(sc -> System.out.println("Serie: " + sc.getTitulo() + " Categoria: " + sc.getGenero()));
 
         } catch (Exception e) {
             System.out.println("Infelizmente não encontramos série com a categoria solicitada! ");
@@ -119,9 +166,7 @@ public class Principal {
 
     private void TopSeries() {
         List<Serie> seriesTop = repository.findTop5ByOrderByAvaliacaoDesc();
-        seriesTop.forEach( st ->
-                System.out.println("as melhores series são: " + st.getTitulo() + " com  a nota de avalição: " + st.getAvaliacao())
-        );
+        seriesTop.forEach(st -> System.out.println("as melhores series são: " + st.getTitulo() + " com  a nota de avalição: " + st.getAvaliacao()));
     }
 
     private void BuscarSeriePorAtor() {
@@ -129,47 +174,47 @@ public class Principal {
         var nomeAtor = leitura.nextLine();
         System.out.println("Qual o valor da avaliação: ");
         var Avaliacao = leitura.nextDouble();
-        List<Serie> seriesEncontradas = repository.findByatoresContainingIgnoreCaseAndAvaliacaoGreaterThanEqual(nomeAtor,Avaliacao);
+        List<Serie> seriesEncontradas = repository.findByatoresContainingIgnoreCaseAndAvaliacaoGreaterThanEqual(nomeAtor, Avaliacao);
         System.out.println("essa é a serie do ator " + nomeAtor);
-        seriesEncontradas.forEach( s ->
-                System.out.println(s.getTitulo() + " avaliacao " + s.getAvaliacao()));
+        seriesEncontradas.forEach(s -> System.out.println(s.getTitulo() + " avaliacao " + s.getAvaliacao()));
 
     }
-    private void buscarTitulo() {
+
+    private void BuscarPorTitulo() {
         System.out.println("Digite o nome da série para busca");
         var nomeSerie = leitura.nextLine();
-        Optional<Serie> serieBuscada = repository.findByTituloContainingIgnoreCase(nomeSerie);
-         if ((serieBuscada.isPresent())){
-             System.out.println("Serie encontrada " + serieBuscada.get());
-         }else {
-             System.out.println("Por gentileza verifique o nome da série");
+        serieBuscada = repository.findByTituloContainingIgnoreCase(nomeSerie);
+        if ((serieBuscada.isPresent())) {
+            System.out.println("Serie encontrada " + serieBuscada.get());
+        } else {
+            System.out.println("Por gentileza verifique o nome da série");
 
-         }
+        }
     }
 
     private void buscarSerieWeb() {
-        DadosSerie dados = getDadosSerie();
+        DadosSerie dados = DadosSerie();
         Serie serie1 = new Serie(dados);
         repository.save(serie1);
         System.out.println(serie1);
     }
 
-    private DadosSerie getDadosSerie() {
+    private DadosSerie DadosSerie() {
         System.out.println("Digite o nome da série para busca");
         var nomeSerie = leitura.nextLine();
         var json = consumo.obterDados(ENDERECO + nomeSerie.replace(" ", "+") + API_KEY);
         DadosSerie dados = conversor.obterDados(json, DadosSerie.class);
-        System.out.println("Nome: " +  dados.titulo() + " Gênero: " + dados.genero() + " sinpse: " + dados.sinopse());
+        System.out.println("Nome: " + dados.titulo() + " Gênero: " + dados.genero() + " sinpse: " + dados.sinopse());
         return dados;
     }
 
-    private void buscarEpisodioPorSerie(){
+    private void buscarEpisodioPorSerie() {
         listaSeriesBuscadas();
         System.out.println("Escolha uma Série pelo nome: ");
         var nomeSerie = leitura.nextLine();
         Optional<Serie> serieBuscada = repository.findByTituloContainingIgnoreCase(nomeSerie);
 
-        if (serieBuscada.isPresent()){
+        if (serieBuscada.isPresent()) {
             var serieEncontrada = serieBuscada.get();
             List<DadosTemporada> temporadas = new ArrayList<>();
 
@@ -180,20 +225,15 @@ public class Principal {
             }
             temporadas.forEach(System.out::println);
 
-            List<Episodio> episodiosDasSeries = temporadas.stream()
-                    .flatMap(d -> d.episodios().stream()
-                            .map(e -> new Episodio(d.numero(), e)))
-                    .collect(Collectors.toList());
+            List<Episodio> episodiosDasSeries = temporadas.stream().flatMap(d -> d.episodios().stream().map(e -> new Episodio(d.numero(), e))).collect(Collectors.toList());
             serieEncontrada.setEpisodios(episodiosDasSeries);
             repository.save(serieEncontrada);
         }
     }
 
-    private void listaSeriesBuscadas(){
+    private void listaSeriesBuscadas() {
         seriesLista = repository.findAll();
-        seriesLista.stream()
-                .sorted(Comparator.comparing(Serie::getGenero))
-                .forEach(System.out::println);
+        seriesLista.stream().sorted(Comparator.comparing(Serie::getGenero)).forEach(System.out::println);
 
     }
 }
